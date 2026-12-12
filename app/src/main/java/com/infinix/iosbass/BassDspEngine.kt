@@ -4,16 +4,17 @@ import android.media.audiofx.BassBoost
 import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.LoudnessEnhancer
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
 
 object BassDspEngine {
 
     data class AudioSettings(
         val enabled: Boolean = true,
-        val preset: Int = 0, // 0=iPhone Warm, 1=Deep Club, 2=Vocal+Game
-        val bassPunch: Int = 75, // 0..100
-        val subBass: Int = 65,   // 0..100
-        val clarity: Int = 55,   // 0..100
-        val loudness: Int = 40,  // 0..100
+        val preset: Int = 0,
+        val bassPunch: Int = 75,
+        val subBass: Int = 65,
+        val clarity: Int = 55,
+        val loudness: Int = 40,
         val antiClip: Boolean = true
     )
 
@@ -68,11 +69,10 @@ object BassDspEngine {
         val punchScale = s.bassPunch / 100f
         val clarScale = s.clarity / 100f
 
-        // Base curve per preset (dB)
         val baseCurve = when (s.preset) {
-            1 -> floatArrayOf(8.5f, 10.5f, 7.5f, -2.5f, -0.5f, 1.0f, 2.0f, 2.5f, 3.5f, 3.0f) // Deep Club
-            2 -> floatArrayOf(3.5f, 5.0f, 3.5f, -1.0f, 0.5f, 2.5f, 4.0f, 4.0f, 3.5f, 2.5f)   // Vocal + Game
-            else -> floatArrayOf(5.5f, 8.0f, 5.5f, -1.5f, 0.0f, 1.5f, 2.5f, 2.0f, 2.5f, 2.0f) // iPhone Warm Bass
+            1 -> floatArrayOf(8.5f, 10.5f, 7.5f, -2.5f, -0.5f, 1.0f, 2.0f, 2.5f, 3.5f, 3.0f)
+            2 -> floatArrayOf(3.5f, 5.0f, 3.5f, -1.0f, 0.5f, 2.5f, 4.0f, 4.0f, 3.5f, 2.5f)
+            else -> floatArrayOf(5.5f, 8.0f, 5.5f, -1.5f, 0.0f, 1.5f, 2.5f, 2.0f, 2.5f, 2.0f)
         }
 
         val gains = FloatArray(10)
@@ -95,7 +95,6 @@ object BassDspEngine {
                 }
                 dp.setPreEqAllChannelsTo(eq)
 
-                // Multi-Band Compressor: angkat bass tebal pada volume rendah tanpa pecah
                 val mbc = DynamicsProcessing.Mbc(true, true, 4)
                 val bassMakeup = (1.5f + punchScale * 3.0f).coerceIn(0f, 5.0f)
                 mbc.setBand(0, DynamicsProcessing.MbcBand(true, 170f, 6f, 95f, 3.2f, -19f, 6f, -65f, 1.5f, 0f, bassMakeup))
@@ -104,7 +103,6 @@ object BassDspEngine {
                 mbc.setBand(3, DynamicsProcessing.MbcBand(true, 20000f, 5f, 80f, 2.0f, -14f, 5f, -65f, 1.2f, 0f, clarScale * 1.2f))
                 dp.setMbcAllChannelsTo(mbc)
 
-                // Limiter menjaga speaker Infinix tetap bersih & anti-sember
                 val thresh = if (s.antiClip) -1.2f else -0.2f
                 val limiter = DynamicsProcessing.Limiter(true, s.antiClip, 0, 1.0f, 60.0f, 12.0f, thresh, 0.0f)
                 dp.setLimiterAllChannelsTo(limiter)
@@ -131,6 +129,4 @@ object BassDspEngine {
             } catch (_: Throwable) {}
         }
     }
-
-    private fun Float.roundToInt() = kotlin.math.roundToInt(this)
 }
